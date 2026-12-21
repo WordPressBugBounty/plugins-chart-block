@@ -13,26 +13,30 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-$chartBlockSettings	= get_option( 'chart_block_settings', [] );
-$isDeleteData	= isset( $chartBlockSettings['delete_data_on_uninstall'] ) ? $chartBlockSettings['delete_data_on_uninstall'] : false;
+$chart_block_settings	= get_option( 'chart_block_settings', [] );
+$chart_block_delete_data	= isset( $chart_block_settings['delete_data_on_uninstall'] ) ? $chart_block_settings['delete_data_on_uninstall'] : false;
 
-if ( ! $isDeleteData ) {
+if ( ! $chart_block_delete_data ) {
+	return;
+}
+
+// Chart Block Pro uses the same charts and settings: keep them while Pro is still installed.
+if ( is_dir( WP_PLUGIN_DIR . '/chart-block-pro' ) ) {
 	return;
 }
 
 global $wpdb;
 
 // 1. Delete all 'chart_block' custom post type posts and their meta/revisions efficiently.
-$chart_block_post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type = %s", 'chart_block' ) );
+// One-time cleanup on uninstall: no cache to use.
+$chart_block_post_ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	 $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type = %s", 'chart_block' ) );
 
 if ( ! empty( $chart_block_post_ids ) ) {
-	foreach ( $chart_block_post_ids as $post_id ) {
-		wp_delete_post( $post_id, true ); // Force delete (bypass trash).
+	foreach ( $chart_block_post_ids as $chart_block_post_id ) {
+		wp_delete_post( $chart_block_post_id, true ); // Force delete (bypass trash).
 	}
 }
 
-// 2. Delete post view tracking meta from all posts.
-$wpdb->delete( $wpdb->postmeta, [ 'meta_key' => 'chart_block_views_count' ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-
-// 3. Delete plugin options.
+// 2. Delete plugin options.
 delete_option( 'chart_block_settings' );
